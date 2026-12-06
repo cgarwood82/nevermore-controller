@@ -661,7 +661,15 @@ class NevermoreSerial(NevermoreBackground):
             try:
                 if (transport := mk_transport()) is not None:
                     self.log.info(f"connected to controller")
-                    await self._worker_using(transport)
+                    try:
+                        await self._worker_using(transport)
+                    finally:
+                        # The port is opened `exclusive`. Leaving it to GC means a
+                        # klipper RESTART can't reopen it within the connect timeout.
+                        try:
+                            await transport.close()
+                        except Exception:
+                            self.log.exception("failed to close transport")
                 elif not await self._reconnect_retry(connection_start):
                     break
             except OSError as e:
